@@ -1,0 +1,7 @@
+faster-whisper>=1.0.0
+yt-dlp>=2024.0.0
+pytest>=7.0.0
+python-docx>=1.0.0
+ttkbootstrap>=2.0.0
+# Опционально (для определения спикеров):
+pyannote.audio>=3.1.0

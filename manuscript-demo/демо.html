@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Разметка рукописи — демо</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;padding:16px 20px 40px;font:15px/1.5 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1b1f24;background:#fff}
+  h1{font-size:21px;margin:0 0 6px}
+  h2{font-size:15px;margin:22px 0 10px;text-transform:uppercase;letter-spacing:.04em;color:#5a626c}
+  h3{font-size:13px;margin:0 0 8px;text-transform:uppercase;letter-spacing:.04em;color:#5a626c}
+  .sub{margin:0;color:#5a626c;max-width:78ch}
+  button{font:inherit;padding:7px 13px;border:1px solid #d8dbe0;background:#fff;border-radius:8px;cursor:pointer}
+  button:hover{background:#f5f6f8}
+  button.primary{background:#2563eb;border-color:#2563eb;color:#fff}
+  button.primary:hover{background:#1d4fd7}
+  button:disabled{opacity:.5;cursor:default}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:11px}
+  .card{border:1px solid #d8dbe0;border-radius:9px;overflow:hidden;cursor:pointer;background:#fff}
+  .card:hover{box-shadow:0 6px 18px rgba(20,30,50,.13)}
+  .card img{display:block;width:100%;height:112px;object-fit:cover;background:#eceef1}
+  .card .cap{padding:6px 8px;font-size:13px;display:flex;justify-content:space-between;gap:6px}
+  .card .tm{color:#7a828c;font-variant-numeric:tabular-nums}
+  .topbar{display:flex;flex-wrap:wrap;gap:9px;align-items:center;margin-bottom:12px}
+  .topbar .name{font-weight:600;margin-right:auto}
+  details.jsonbox{border:1px solid #d8dbe0;border-radius:9px;margin-bottom:14px;background:#fbfcfd}
+  details.jsonbox>summary{cursor:pointer;padding:10px 13px;font-weight:600}
+  .jsonhead{display:flex;gap:10px;align-items:center;padding:0 13px 8px;font-size:13px;color:#7a828c}
+  pre#json{margin:0;padding:11px 13px;max-height:270px;overflow:auto;background:#0f172a;color:#e6edf7;border-radius:0 0 9px 9px;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace}
+  .work{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
+  @media (max-width:1100px){.work{grid-template-columns:1fr}}
+  .stage{position:relative;display:inline-block;max-width:100%;border:1px solid #d8dbe0;border-radius:9px;overflow:hidden;background:#eceef1;line-height:0}
+  .stage img{display:block;max-width:100%;max-height:76vh;user-select:none;-webkit-user-drag:none}
+  .ovl{position:absolute;left:0;top:0;right:0;bottom:0;cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none}
+  .box{position:absolute;border:2px solid #2563eb;background:rgba(37,99,235,.10)}
+  .box .num{position:absolute;top:0;left:0;background:#2563eb;color:#fff;font:600 11px/17px -apple-system,"Segoe UI",Arial,sans-serif;padding:0 5px;border-radius:0 0 3px 0}
+  .hint{color:#5a626c;font-size:13px;margin:9px 0 0;max-width:84ch}
+  aside section{border:1px solid #d8dbe0;border-radius:9px;padding:11px 13px;margin-bottom:13px}
+  .cropview{overflow:auto;background:#fff;border:1px solid #e5e7eb;border-radius:6px;max-height:520px}
+  .cropinner{position:relative;overflow:hidden;margin:auto}
+  .cropinner img{position:absolute;max-width:none;display:block}
+  .empty{color:#7a828c;font-size:13px;margin:0;padding:14px;text-align:center}
+  textarea{width:100%;font:inherit;padding:8px;border:1px solid #d8dbe0;border-radius:7px;resize:vertical}
+  .btns{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+  .info{font-size:13px;color:#1d4fd7;min-height:19px;margin-top:7px}
+  .info.warn{color:#b45309}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+
+<!-- ======== список материалов ======== -->
+<div id="menu">
+  <h1>Разметка рукописи</h1>
+  <p class="sub">Файл без сервера: открывается двойным щёлком, снимки берёт из соседних папок. Выберите лист или кадр, обведите участок, впишите то, что видите.</p>
+  <h2>Листы</h2>
+  <div class="grid" id="grid-sheets"></div>
+  <h2>Кадры тетради из видео (42:32–46:00)</h2>
+  <div class="grid" id="grid-frames"></div>
+</div>
+
+<!-- ======== разметка ======== -->
+<div id="mark" hidden>
+  <div class="topbar">
+    <button id="back">← К списку</button>
+    <span class="name" id="name"></span>
+    <button id="undo">Убрать последнее</button>
+    <button id="download">Скачать JSON</button>
+  </div>
+
+  <details class="jsonbox" id="jsonbox">
+    <summary>JSON разметки — элементов: <span id="count">0</span></summary>
+    <div class="jsonhead">
+      <button id="copy">Скопировать</button>
+      <span id="copyinfo"></span>
+    </div>
+    <pre id="json"></pre>
+  </details>
+
+  <div class="work">
+    <div>
+      <div class="stage" id="stage">
+        <img id="pageimg" alt="">
+        <div class="ovl" id="ovl"></div>
+      </div>
+      <p class="hint">Тяните мышью по участку листа — рамка появится сразу: края плотные, внутри прозрачность 10 %. Цифра в углу рамки — её номер в JSON. Справа выделенное показывается отдельно, кнопкой «Показать крупнее» его можно увеличить и пролистать.</p>
+    </div>
+
+    <aside>
+      <section>
+        <h3>Выделение</h3>
+        <div class="cropview" id="cropview">
+          <p class="empty" id="cropempty">Обведите участок — он появится здесь.</p>
+          <div class="cropinner" id="cropinner" hidden><img id="cropimg" alt=""></div>
+        </div>
+        <div class="btns"><button id="zoom" disabled>Показать крупнее</button></div>
+      </section>
+
+      <section>
+        <h3>Версии моделей</h3>
+        <p class="stub">Здесь появятся прочтения выделенного участка: несколько версий от разных моделей с оценкой уверенности и датой, чтобы выбрать верную. Сейчас раздел пуст.</p>
+      </section>
+
+      <section>
+        <h3>Вычитанный текст</h3>
+        <textarea id="text" rows="4" placeholder="Что здесь написано"></textarea>
+        <div class="btns">
+          <button id="add" class="primary">Добавить в джсон</button>
+          <button id="unread">Неразборчиво</button>
+          <button id="notext">Не текст</button>
+        </div>
+        <div class="info" id="info"></div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script>
+/* Снимки лежат рядом с этим файлом и берутся как есть — ничего не встроено и не обработано:
+   кадры пронумерованы 0001.jpg … 0207.jpg, время считается от начала фрагмента. */
+const KADRY_PAPKA = 'кадры_тетради/';
+const KADRY = 207;                 // столько кадров нарезано (по одному в секунду)
+const LISTY_PAPKA = 'листы/';
+const LISTY = ['IMG_20251216_163748.jpg', 'IMG_20251216_163801.jpg', 'IMG_20251216_163808.jpg', 'IMG_20251216_163818.jpg'];
+const START = 42 * 60 + 32;        // время первого кадра — 42:32
+
+/* в JSON — латиница, на экране — по-русски */
+const TIPY = {text: 'текст', unreadable: 'неразборчиво', not_text: 'не текст'};
+const COLORS = {text: '#2563eb', unreadable: '#d97706', not_text: '#6b7280'};
+
+function tcode(sec){ const m = Math.floor(sec / 60); return m + ':' + String(sec % 60).padStart(2, '0'); }
+
+const IMAGES = [];
+for(let i = 1; i <= KADRY; i++){
+  const f = String(i).padStart(4, '0') + '.jpg';
+  IMAGES.push({id: 'k' + f, group: 'frame', name: 'Кадр ' + f.slice(0, 4), time: tcode(START + i - 1), file: f, src: KADRY_PAPKA + f});
+}
+LISTY.forEach((f, i) => {
+  IMAGES.push({id: 'l' + i, group: 'sheet', name: 'Лист ' + (i + 1), time: '', file: f, src: LISTY_PAPKA + encodeURIComponent(f)});
+});
+
+const state = {};      // id -> {items: [], draft: ''}
+let cur = null, pending = null, drag = null, cropKrupno = false, imgW = 0, imgH = 0;
+const el = id => document.getElementById(id);
+
+function st(id){ if(!state[id]) state[id] = {items: [], draft: ''}; return state[id]; }
+
+/* ---------- список ---------- */
+function card(im){
+  const d = document.createElement('div');
+  d.className = 'card';
+  const i = document.createElement('img');
+  i.src = im.src; i.alt = im.name; i.loading = 'lazy';
+  const cap = document.createElement('div');
+  cap.className = 'cap';
+  const b = document.createElement('b'); b.textContent = im.name;
+  cap.appendChild(b);
+  if(im.time){ const s = document.createElement('span'); s.className = 'tm'; s.textContent = im.time; cap.appendChild(s); }
+  d.appendChild(i); d.appendChild(cap);
+  d.addEventListener('click', () => open(im.id));
+  return d;
+}
+IMAGES.forEach(im => el(im.group === 'sheet' ? 'grid-sheets' : 'grid-frames').appendChild(card(im)));
+
+/* ---------- переходы ---------- */
+function open(id){
+  cur = IMAGES.find(x => x.id === id);
+  pending = null; drag = null; cropKrupno = false;
+  el('menu').hidden = true;
+  el('mark').hidden = false;
+  el('name').textContent = cur.name + (cur.time ? '  ·  ' + cur.time : '');
+  const i = el('pageimg');
+  i.onload = () => {
+    imgW = i.naturalWidth; imgH = i.naturalHeight;
+    nastrKrop();
+    pereris();
+    json();
+  };
+  i.src = cur.src;
+  el('text').value = st(id).draft || '';
+  el('jsonbox').open = false;
+  el('info').textContent = '';
+  pereris();
+  json();
+  window.scrollTo(0, 0);
+}
+function nazad(){
+  if(cur) st(cur.id).draft = el('text').value;
+  cur = null;
+  el('mark').hidden = true;
+  el('menu').hidden = false;
+  window.scrollTo(0, 0);
+}
+
+/* ---------- рамки: края плотные, внутри 10 % заливки ---------- */
+const ovl = el('ovl'), stage = el('stage');
+function risuem(r, color, num, cherno){
+  const d = document.createElement('div');
+  d.className = 'box';
+  d.style.left = (r[0] / imgW * 100) + '%';
+  d.style.top = (r[1] / imgH * 100) + '%';
+  d.style.width = (r[2] / imgW * 100) + '%';
+  d.style.height = (r[3] / imgH * 100) + '%';
+  d.style.borderColor = color;
+  d.style.background = hexa(color, 0.10);
+  if(cherno){ d.style.borderStyle = 'dashed'; d.style.borderColor = '#111827'; d.style.background = 'rgba(17,24,39,.08)'; }
+  if(num){ const s = document.createElement('span'); s.className = 'num'; s.textContent = num; s.style.background = color; d.appendChild(s); }
+  ovl.appendChild(d);
+}
+function pereris(){
+  if(!cur || !imgW) return;
+  ovl.innerHTML = '';
+  st(cur.id).items.forEach((it, i) => risuem(it.box, COLORS[it.type] || '#2563eb', String(i + 1)));
+  if(pending) risuem(pending, '#2563eb', String(st(cur.id).items.length + 1) + '…');
+  if(drag) risuem(vSnimok(drag), '#111827', '', true);
+}
+function hexa(hex, a){
+  const n = parseInt(hex.slice(1), 16);
+  return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+}
+/* пиксели на экране -> пиксели снимка */
+function vSnimok(r){
+  const k = imgW / stage.querySelector('img').clientWidth;
+  return [Math.round(r[0] * k), Math.round(r[1] * k), Math.round(r[2] * k), Math.round(r[3] * k)];
+}
+
+let start = null;
+function tochka(e){
+  const b = ovl.getBoundingClientRect(), im = stage.querySelector('img');
+  return {x: Math.max(0, Math.min(im.clientWidth, e.clientX - b.left)),
+          y: Math.max(0, Math.min(im.clientHeight, e.clientY - b.top))};
+}
+ovl.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  start = tochka(e);
+  if(ovl.setPointerCapture) ovl.setPointerCapture(e.pointerId);
+});
+ovl.addEventListener('pointercancel', () => { start = null; drag = null; pereris(); });
+ovl.addEventListener('pointermove', e => {
+  if(!start) return;
+  const t = tochka(e);
+  drag = [Math.min(start.x, t.x), Math.min(start.y, t.y), Math.abs(t.x - start.x), Math.abs(t.y - start.y)];
+  pereris();
+});
+ovl.addEventListener('pointerup', () => {
+  if(!start) return;
+  start = null;
+  const d = drag; drag = null;
+  if(!d || d[2] < 8 || d[3] < 8){ pending = null; pereris(); skrytKrop(); info('Слишком маленький участок — обведите шире.', 1); return; }
+  pending = vSnimok(d);
+  pokazatKrop();
+  pereris();
+  info('Участок выделен. Впишите текст или нажмите «Неразборчиво» / «Не текст».');
+});
+window.addEventListener('keydown', e => {
+  if(e.key === 'Escape' && pending){ pending = null; skrytKrop(); pereris(); }
+});
+
+/* ---------- показ выделенного: тот же снимок, сдвинутый и увеличенный ---------- */
+function nastrKrop(){
+  const box = el('cropview'), inner = el('cropinner'), im = el('cropimg');
+  if(!cur || !imgW || !pending){ skrytKrop(); return; }
+  el('cropempty').hidden = true; inner.hidden = false;
+  im.src = cur.src;
+  const podgon = Math.min(1, (box.clientWidth - 2) / pending[2]);   // широкая полоса — вписываем
+  const k = cropKrupno ? (podgon < 1 ? 1 : 2) : podgon;
+  inner.style.width = Math.round(pending[2] * k) + 'px';
+  inner.style.height = Math.round(pending[3] * k) + 'px';
+  im.style.width = Math.round(imgW * k) + 'px';
+  im.style.left = -Math.round(pending[0] * k) + 'px';
+  im.style.top = -Math.round(pending[1] * k) + 'px';
+  el('zoom').disabled = false;
+  el('zoom').textContent = cropKrupno ? 'Вписать' : 'Показать крупнее';
+}
+function pokazatKrop(){ nastrKrop(); }
+function skrytKrop(){ el('cropinner').hidden = true; el('cropempty').hidden = false; el('zoom').disabled = true; }
+
+/* ---------- добавление в JSON ---------- */
+function dobavit(tip){
+  if(!cur) return;
+  if(!pending){ info('Сначала обведите участок на снимке.', 1); return; }
+  const t = el('text').value.trim();
+  if(tip === 'text' && !t){ info('Сначала впишите текст в поле «Вычитанный текст».', 1); return; }
+  const s = st(cur.id), r = pending;
+  s.items.push({
+    number: s.items.length + 1,
+    type: tip,
+    box: r,
+    box_norm: [+(r[0] / imgW).toFixed(4), +(r[1] / imgH).toFixed(4), +(r[2] / imgW).toFixed(4), +(r[3] / imgH).toFixed(4)],
+    text: t
+  });
+  s.draft = '';
+  el('text').value = '';
+  pending = null;
+  skrytKrop();
+  pereris();
+  json();
+  info('Добавлено: элемент № ' + s.items.length + ' (' + TIPY[tip] + ').');
+}
+function ubrat(){
+  if(!cur) return;
+  const s = st(cur.id);
+  if(!s.items.length){ info('В JSON пока пусто.', 1); return; }
+  s.items.pop(); pereris(); json(); info('Последний элемент убран.');
+}
+
+/* ---------- JSON ---------- */
+function json(){
+  if(!cur) return;
+  const o = {
+    file: cur.file,
+    group: cur.group,
+    time: cur.time || null,
+    image_size: [imgW, imgH],
+    items: st(cur.id).items
+  };
+  el('json').textContent = JSON.stringify(o, null, 1);
+  el('count').textContent = o.items.length;
+}
+async function skopirovat(){
+  const t = el('json').textContent;
+  let okk = false;
+  try{ await navigator.clipboard.writeText(t); okk = true; }
+  catch(e){
+    try{
+      const ta = document.createElement('textarea');
+      ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      okk = document.execCommand('copy'); ta.remove();
+    }catch(e2){ okk = false; }
+  }
+  if(!okk){
+    try{
+      const r = document.createRange(); r.selectNodeContents(el('json'));
+      const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+    }catch(e3){}
+  }
+  el('copyinfo').textContent = okk ? 'Скопировано' : 'Автокопирование не сработало — текст выделен, нажмите Ctrl+C';
+  setTimeout(() => { el('copyinfo').textContent = ''; }, 5000);
+}
+function skachat(){
+  const b = new Blob([el('json').textContent], {type: 'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(b);
+  a.download = 'markup_' + cur.file.replace(/\.[^.]+$/, '') + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+}
+function info(t, warn){
+  const n = el('info');
+  n.textContent = t || '';
+  n.className = warn ? 'info warn' : 'info';
+}
+
+/* ---------- кнопки ---------- */
+el('back').addEventListener('click', nazad);
+el('add').addEventListener('click', () => dobavit('text'));
+el('unread').addEventListener('click', () => dobavit('unreadable'));
+el('notext').addEventListener('click', () => dobavit('not_text'));
+el('undo').addEventListener('click', ubrat);
+el('copy').addEventListener('click', skopirovat);
+el('download').addEventListener('click', skachat);
+el('zoom').addEventListener('click', () => { cropKrupno = !cropKrupno; nastrKrop(); });
+el('text').addEventListener('input', () => { if(cur) st(cur.id).draft = el('text').value; });
+window.addEventListener('resize', nastrKrop);
+
+window.__demo = {IMAGES, state, json};   // для проверок
+</script>
+</body>
+</html>
